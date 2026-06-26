@@ -1,0 +1,71 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, develop, feature/* ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  # Backend Tests
+  backend-tests:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Setup PHP
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: '8.2'
+        extensions: mbstring, xml, pdo, pdo_pgsql
+        coverage: xdebug
+    
+    - name: Copy .env
+      run: cp backend/.env.example backend/.env
+    
+    - name: Install Composer Dependencies
+      working-directory: ./backend
+      run: composer install --prefer-dist --no-progress --no-suggest
+    
+    - name: Run Tests
+      working-directory: ./backend
+      run: vendor/bin/phpunit --testdox
+
+  # Unity Build (placeholder - requires Unity license)
+  unity-build:
+    runs-on: ubuntu-latest
+    if: false # Disabled until Unity license is configured
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Cache Library
+      uses: actions/cache@v3
+      with:
+        path: UnityProject/Library
+        key: Library-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+        restore-keys: |
+          Library-
+    
+    - name: Build Unity Project
+      uses: game-ci/unity-builder@v2
+      env:
+        UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+        UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+      with:
+        targetPlatform: StandaloneOSX
+        projectPath: UnityProject
+
+  # Deployment
+  deploy:
+    needs: [backend-tests]
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Deploy to AWS
+      run: echo "Deployment step - configure AWS deployment here"
